@@ -74,8 +74,10 @@ body{background:#DDE2E6;color:var(--ink);font-family:var(--f-serif);font-size:16
 .done-photo{max-height:240px;width:auto;border:2px solid var(--orange)}
 .done .meta2{font-family:var(--f-mono);font-size:11px;font-weight:700;color:var(--orange)}
 .btns{display:flex;flex-wrap:wrap;gap:10px}
-.btn{font-family:var(--f-serif);font-weight:800;font-size:.98rem;padding:10px 16px;border:2.5px solid var(--orange);border-radius:4px 9px 5px 10px;background:#fff;color:var(--orange);text-decoration:none;cursor:pointer}
+.btn{font-family:var(--f-serif);font-weight:800;font-size:.84rem;padding:6px 12px;border:2.5px solid var(--orange);border-radius:4px 9px 5px 10px;background:#fff;color:var(--orange);text-decoration:none;cursor:pointer}
 .btn.primary{background:var(--orange);color:#fff}
+.btn.ghost{border:0;background:none;padding:2px 0;font-size:.82rem;text-decoration:underline;text-underline-offset:3px}
+.btns{column-gap:14px}
 #copySrc{width:100%;font-family:var(--f-serif);font-size:16px;border:2px solid var(--orange);background:#fff;padding:10px;resize:vertical}
 
 .send{position:relative;isolation:isolate;margin:26px 2% 0 auto;display:block;border:0;background:none;cursor:pointer;padding:16px 30px;
@@ -97,7 +99,7 @@ body{background:#DDE2E6;color:var(--ink);font-family:var(--f-serif);font-size:16
   <h1 style="margin:0"><img class="title" src="assets/title.webp" width="2000" height="934" alt="당신의 끄적임을 기다립니다"></h1>
   <p class="lede">메모장에 적어둔 한 줄이면 충분합니다.</p>
 
-  <p class="note" aria-hidden="true">여기에 적으시면 됩니다 ↓</p>
+  <p class="note" aria-hidden="true">아래에 끄적임을 남겨주세요 ↓</p>
 
   <form class="sheet crayon" id="form" novalidate data-fill="rgba(255,255,255,.72)">
     <div class="modes" role="tablist" aria-label="보내는 방법">
@@ -126,15 +128,25 @@ body{background:#DDE2E6;color:var(--ink);font-family:var(--f-serif);font-size:16
   <button class="send" type="submit" form="form" id="send"><canvas aria-hidden="true"></canvas>끄적임 보내기 →</button>
 
   <section class="done crayon" id="done" data-fill="rgba(255,255,255,.78)" hidden>
-    <h2>잘 받았습니다.</h2>
+    <h2 id="doneTitle">보내주셔서 감사합니다.</h2>
     <div class="quote" id="doneQuote"></div>
     <img class="done-photo" id="donePhoto" alt="보낸 손글씨 사진" hidden>
     <p class="meta2" id="doneMeta"></p>
-    <p>카드로 만들어지면 인스타그램에서 먼저 알려드리겠습니다.</p>
+    <p>남겨주신 끄적임은 손글씨 카드가 되어 @whatd1dusayy 피드에 걸립니다.</p>
+    <div class="btns">
+      <button class="btn ghost" type="button" id="edit">수정하기</button>
+      <button class="btn ghost" type="button" id="cancel">취소하기</button>
+    </div>
     <div class="btns">
       <a class="btn primary" href="https://www.instagram.com/whatd1dusayy/" target="_blank" rel="noopener">@whatd1dusayy 팔로우하기</a>
       <button class="btn" type="button" id="again">하나 더 보내기</button>
     </div>
+  </section>
+
+  <section class="done crayon" id="cancelled" data-fill="rgba(255,255,255,.78)" hidden>
+    <h2>취소했습니다.</h2>
+    <p>보내주신 끄적임은 피드에 실리지 않습니다. 언제든 다시 남겨주세요.</p>
+    <div class="btns"><button class="btn primary" type="button" id="again2">다시 쓰기</button></div>
   </section>
 
   <section class="done crayon" id="fallback" data-fill="rgba(255,255,255,.78)" hidden>
@@ -146,7 +158,7 @@ body{background:#DDE2E6;color:var(--ink);font-family:var(--f-serif);font-size:16
     </div>
   </section>
 
-  <p class="foot">DAY 001 · @WHATD1DUSAYY · 제주 어딘가에서</p>
+  <p class="foot">WHAT DID YOU SAY · 당신의 끄적임을 손글씨 카드로 전시합니다</p>
 </main>
 <script>
 const $ = id => document.getElementById(id);
@@ -248,7 +260,9 @@ form.addEventListener("submit", async (e) => {
   if (mode === "text" && !body) { showErr("아직 아무것도 적지 않으셨습니다. 한 줄이면 충분합니다."); text.focus(); return; }
   if (mode === "photo" && !photoData) { showErr("손글씨 사진을 먼저 골라주시기 바랍니다."); $("photo").focus(); return; }
   if (!consent.checked) { showErr("‘피드에 실리는 것에 동의합니다’에 체크해야 보낼 수 있습니다."); consent.focus(); return; }
-  const payload = { text: body || "(손글씨 사진)", area: area.value.trim(), meta: metaText(), name: "", anonymous: anon.checked,
+  const editing = !!last;
+  const payload = { id: editing ? last.id : newId(), action: editing ? "update" : "new",
+    text: body || "(손글씨 사진)", area: area.value.trim(), meta: metaText(), name: "", anonymous: anon.checked,
     insta: insta.value.trim().replace(/^@+/, ""), consent: true, image: mode === "photo" ? photoData : "", hp: $("hp").value, createdAt: Date.now() };
   btn.disabled = true; btn.childNodes[1].textContent = mode === "photo" ? "사진 보내는 중…" : "보내는 중…";
   try {
@@ -257,17 +271,36 @@ form.addEventListener("submit", async (e) => {
     $("doneQuote").textContent = body; $("doneQuote").hidden = !body;
     $("donePhoto").hidden = !payload.image; if (payload.image) $("donePhoto").src = payload.image;
     $("doneMeta").textContent = payload.meta;
+    $("doneTitle").textContent = editing ? "고친 끄적임으로 바꿔두었습니다." : "보내주셔서 감사합니다.";
+    last = { id: payload.id, mode, text: body, area: payload.area, insta: insta.value, anon: anon.checked, photo: payload.image };
     showPanel("done");
     try { localStorage.removeItem("wdus-draft"); } catch(e){}
   } catch (e2) {
     showErr("전송되지 않았습니다. 잠시 뒤 다시 눌러주시고, 계속 안 되면 인스타그램 DM으로 보내주시기 바랍니다.");
-  } finally { btn.disabled = false; btn.childNodes[1].textContent = "끄적임 보내기 →"; }
+  } finally { btn.disabled = false; btn.childNodes[1].textContent = last ? "고친 끄적임 보내기 →" : "끄적임 보내기 →"; }
 });
 
-$("again").addEventListener("click", () => {
-  text.value = ""; consent.checked = false; photoData = null; $("photo").value = ""; $("photoPreview").hidden = true; $("dropEmpty").hidden = false; sync();
-  $("done").hidden = true; form.hidden = false; btn.hidden = false; document.querySelector(".note").hidden = false; redraw(); window.scrollTo({ top: 0, behavior: "smooth" });
+/* 보낸 뒤 수정·취소 (이 화면을 닫기 전까지) */
+let last = null;
+function newId(){ try { return crypto.randomUUID(); } catch(e) { return Date.now().toString(36) + Math.random().toString(36).slice(2, 10); } }
+function backToForm(){ ["done","cancelled"].forEach(id => $(id).hidden = true); form.hidden = false; btn.hidden = false; document.querySelector(".note").hidden = false; redraw(); window.scrollTo({ top: 0, behavior: "smooth" }); }
+function resetForm(){ last = null; text.value = ""; consent.checked = false; anon.checked = false; photoData = null; $("photo").value = ""; $("photoPreview").hidden = true; $("dropEmpty").hidden = false; setMode("text"); sync(); btn.childNodes[1].textContent = "끄적임 보내기 →"; }
+$("edit").addEventListener("click", () => {
+  text.value = last.text; area.value = last.area; insta.value = last.insta; anon.checked = last.anon; consent.checked = true;
+  setMode(last.mode); if (last.photo) { photoData = last.photo; $("photoPreview").src = last.photo; $("photoPreview").hidden = false; $("dropEmpty").hidden = true; }
+  sync(); btn.childNodes[1].textContent = "고친 끄적임 보내기 →"; backToForm();
 });
+$("cancel").addEventListener("click", async () => {
+  const b = $("cancel"); b.disabled = true; b.textContent = "취소하는 중…";
+  try {
+    await fetch(SUBMIT_URL, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ id: last.id, action: "cancel" }) });
+    resetForm(); $("done").hidden = true; showPanel("cancelled");
+  } catch (e3) { b.textContent = "다시 눌러주세요"; }
+  finally { b.disabled = false; if (b.textContent === "취소하는 중…") b.textContent = "취소하기"; }
+});
+$("again2").addEventListener("click", () => { resetForm(); backToForm(); });
+
+$("again").addEventListener("click", () => { resetForm(); backToForm(); });
 $("copy").addEventListener("click", () => {
   const src = $("copySrc");
   navigator.clipboard.writeText(src.value).then(() => { $("copy").textContent = "복사했습니다"; }, () => { src.focus(); src.select(); });
