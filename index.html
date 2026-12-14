@@ -215,6 +215,8 @@ function redraw(){ document.querySelectorAll(".crayon").forEach((el, i) => { if 
 new ResizeObserver(redraw).observe(document.body);
 document.fonts && document.fonts.ready.then(redraw);
 
+// 어디서 왔는지 (?from=ad, ?from=bio …) — 시트 '경로' 칸에 적힘. 같은 탭에서 다시 와도 유지
+const FROM = (() => { let f = ""; try { f = new URLSearchParams(location.search).get("from") || sessionStorage.getItem("wdus-from") || ""; f = f.replace(/[^0-9A-Za-z_-]/g, "").slice(0, 20); if (f) sessionStorage.setItem("wdus-from", f); } catch(e){} return f; })();
 const SUBMIT_URL = "https://script.google.com/macros/s/AKfycbw2GvfwBWegTbHf469xl5TS_bPGi4AFcGLBlP-QLwjhIdNB_NKrXvdDPh3_0YEAf5awlg/exec";
 const form = $("form"), text = $("text"), area = $("area"), anon = $("anon"), insta = $("insta"), consent = $("consent"), err = $("err"), btn = $("send");
 let mode = "text", photoData = null;
@@ -263,7 +265,7 @@ form.addEventListener("submit", async (e) => {
   const editing = !!last;
   const payload = { id: editing ? last.id : newId(), action: editing ? "update" : "new",
     text: body || "(손글씨 사진)", area: area.value.trim(), meta: metaText(), name: "", anonymous: anon.checked,
-    insta: insta.value.trim().replace(/^@+/, ""), consent: true, image: mode === "photo" ? photoData : "", hp: $("hp").value, createdAt: Date.now() };
+    insta: insta.value.trim().replace(/^@+/, ""), consent: true, image: mode === "photo" ? photoData : "", hp: $("hp").value, from: FROM, createdAt: Date.now() };
   btn.disabled = true; btn.childNodes[1].textContent = mode === "photo" ? "사진 보내는 중…" : "보내는 중…";
   try {
     if (!(SUBMIT_URL && SUBMIT_URL.startsWith("https://"))) { $("copySrc").value = `${payload.text}\n\n${payload.meta}`; showPanel("fallback"); return; }
